@@ -1,0 +1,68 @@
+# Evaluator Agent Log
+
+## 2026-12-01 — Initial evaluation
+
+### Scope and method
+
+Compared `DevelopmentDoc.md` and `DeveloperAgent.log` with `index.html`, `styles.css`, `game.js`, and `package.json`. This evaluation made no implementation changes. A JavaScript syntax check was attempted with `node --check CodingAgent/game.js`, but Node.js is not installed in the available environment, so runtime behavior was not independently executed.
+
+### Intent-to-code assessment
+
+The developer's logged intent is generally reflected in the code:
+
+- Phaser is loaded from jsDelivr and a Phaser scene is created in `game.js`.
+- `Character` is a shared base class; `Player` and `NPC` extend it.
+- Characters store a name, outfit style, and item, and nameplates are rendered.
+- The player supports arrow keys and WASD movement.
+- NPCs use autonomous target-based patrol movement and do not read keyboard input.
+- The school layout includes the documented library, cafeteria, art room, gym, and quad areas.
+- The player can interact with nearby NPCs using `E`, receive timed dialogue, collect nearby items, and see an item counter/status message.
+- Runtime-generated Phaser graphics keep the project free of local image dependencies.
+- Invisible wall bodies and several NPC-to-NPC colliders are present.
+
+### Requirements met
+
+- The project has the requested top-down school-game purpose and a controllable player.
+- The requested keyboard controls and NPC conversation flow are implemented.
+- Collectible items, HUD feedback, and a completion message for all three items are implemented.
+- The requested inheritance structure is present and is reasonably aligned with the object-oriented design.
+- The developer log accurately describes the main files and most design decisions.
+
+### Requirements missed or only partially met
+
+1. **Player/NPC collision is missing (concrete defect).** `createCollisions()` adds colliders between each pair of NPCs, but never calls `this.physics.add.collider(this.player, npc)` for any NPC. Therefore the player can pass through NPCs, contradicting both the DevelopmentDoc requirement that characters not bump into other characters and the DeveloperAgent.log statement that colliders prevent characters from overlapping each other.
+
+2. **NPC behavior does not fully satisfy “NPC can do everything the player can.”** NPCs patrol and collide with walls/other NPCs, but they have no interaction or collection behavior. If that sentence is intended literally, NPCs should also be able to encounter/collect items or otherwise use the same interaction capabilities, while still not being keyboard-controlled. At minimum, the implementation should document this narrower interpretation.
+
+3. **NPC patrol targets are not constrained to walkable regions.** `randomPatrolTarget()` chooses any point in a broad rectangle without checking the wall rectangles. An NPC can select a target inside a blocked area or on the other side of a blocking structure and remain pressed against a collider or take an indirect/unintended route. This makes autonomous movement less reliable than the log implies.
+
+4. **Interaction selection is nearest-target-only with no explicit target indicator.** `nearestTarget()` sorts all NPCs and remaining items, then `interact()` rejects the result if it is farther than 62 pixels. A farther item/NPC can prevent a nearer valid target only in unusual tie/ordering situations, and there is no visual indication of what `E` will affect. This is a usability concern rather than a direct DevelopmentDoc violation.
+
+### Concrete recommendations
+
+- Add a player-to-each-NPC Arcade collider in `createCollisions()` and verify that player/NPC separation works in both movement directions.
+- Decide whether the “NPC can do everything the player can” requirement is literal. If yes, share or implement NPC item-interaction behavior; if no, revise the design note/log to state that NPCs share movement/collision capabilities but are not interactive agents.
+- Restrict NPC patrol targets to known walkable zones or use a navigation/pathing approach that accounts for the wall bodies.
+- Run the game through a browser-based smoke test with Phaser available, including keyboard movement, wall collision, player/NPC collision, NPC patrol, all three item pickups, and NPC dialogue. The developer's logged HTTP smoke test could not be independently verified here.
+
+### Overall verdict
+
+**Partially compliant.** The core game is implemented and the DeveloperAgent.log is substantially truthful, but the missing player-to-NPC colliders are a direct functional mismatch with the stated collision requirement and should be fixed before acceptance. The literal NPC capability requirement also needs a design decision or implementation clarification.
+
+## 2026-12-01 — Final review after fixes
+
+### Scope and method
+
+Re-reviewed `DevelopmentDoc.md`, `DeveloperAgent.log`, `game.js`, `index.html`, `styles.css`, and `TesterAgent.log` after the reported player-to-NPC collision fix. No implementation files were modified. The review was static because the tester reports that Node and browser runtimes are unavailable.
+
+### Findings
+
+- **Player-to-NPC collision: fixed in source.** `createCollisions()` now iterates over every NPC and calls `this.physics.add.collider(this.player, npc)`. This directly addresses the prior omission and is consistent with the documented intent that characters occupy space and cannot overlap.
+- **Other collision setup remains present.** The player and NPCs collide with blockers, and NPC-to-NPC colliders are still configured.
+- **Core requirements remain represented.** The Phaser page shell, responsive styling, `Character`/`Player`/`NPC` inheritance, WASD and arrow controls, `E` interaction, NPC dialogue, and item collection are all present. The tester's available static checks passed.
+- **Residual partial compliance.** NPCs patrol and participate in collision handling, but they do not use the interaction or item-collection flow. Thus the literal requirement that an NPC “can do everything the player can” remains unfulfilled or requires an explicit narrower design interpretation.
+- **Verification limitation.** No browser runtime smoke test could confirm physical separation during live movement, so the collision fix is verified by implementation inspection rather than execution.
+
+### Verdict
+
+**Substantially compliant; collision issue fixed, with a minor design-requirement caveat.** The previously reported player-to-NPC collision defect is resolved in the current implementation. The project is acceptable against the primary game brief, subject to either clarifying the intended NPC capability scope or extending NPC behavior if the “everything the player can” statement is meant literally. A browser smoke test should be run when a compatible runtime is available.
