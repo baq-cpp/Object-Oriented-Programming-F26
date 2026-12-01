@@ -33,7 +33,25 @@ class Character extends Phaser.Physics.Arcade.Sprite {
 }
 
 class Player extends Character {
-  constructor(scene, x, y) { super(scene, x, y, "player", "Maya", "blue hoodie", "school badge"); this.speed = 180; }
+  constructor(scene, x, y) {
+    super(scene, x, y, "player", "Maya", "blue hoodie", "school badge");
+    this.speed = 180;
+    this.inventory = [this.item];
+  }
+
+  receiveItem(item) {
+    if (!item) return;
+    this.inventory.push(item);
+    this.item = item;
+  }
+
+  giveItem(item) {
+    const index = this.inventory.indexOf(item);
+    if (index < 0) return false;
+    this.inventory.splice(index, 1);
+    this.item = this.inventory[this.inventory.length - 1] || "school badge";
+    return true;
+  }
 
   update(cursors, keys) {
     let x = 0, y = 0;
@@ -50,16 +68,22 @@ class NPC extends Character {
   constructor(scene, x, y, name, outfitStyle, item, color, dialogue) {
     super(scene, x, y, "npc-" + color, name, outfitStyle, item);
     this.dialogue = dialogue;
-    this.patrolOrigin = new Phaser.Math.Vector2(x, y);
     this.patrolTarget = this.randomPatrolTarget();
     this.pauseUntil = 0;
     this.speed = 45;
   }
 
   randomPatrolTarget() {
-    // Keep autonomous movement inside the open quad so NPCs do not select
-    // destinations behind the room walls or inside a building.
-    return new Phaser.Math.Vector2(315 + Math.random() * 330, 185 + Math.random() * 220);
+    // These destinations are all inside the open quad. Keeping the target
+    // list explicit prevents an NPC from choosing a building or wall as a
+    // destination and makes the patrol behavior reliably walkable.
+    const points = [
+      [335, 205], [475, 205], [625, 205],
+      [350, 300], [480, 300], [615, 300],
+      [350, 395], [480, 395], [615, 395]
+    ];
+    const [x, y] = Phaser.Utils.Array.GetRandom(points);
+    return new Phaser.Math.Vector2(x, y);
   }
 
   update(time) {
@@ -84,15 +108,16 @@ class SchoolScene extends Phaser.Scene {
     this.drawSchool();
     this.player = new Player(this, 150, 450);
     this.npcs = [
-      new NPC(this, 330, 180, "Alex", "green varsity jacket", "library pass", "green", "The library pass opens the quiet study room. Keep exploring!"),
-      new NPC(this, 720, 210, "Jordan", "golden sweater", "lost pencil", "gold", "I dropped a pencil somewhere near the quad. Could you help me find it?"),
-      new NPC(this, 650, 455, "Riley", "purple cardigan", "club flyer", "purple", "The robotics club meets after school. Everyone is welcome!")
+      new NPC(this, 335, 205, "Alex", "green varsity jacket", "library pass", "green", "The library pass opens the quiet study room. Keep exploring!"),
+      new NPC(this, 615, 205, "Jordan", "golden sweater", "lost pencil", "gold", "I dropped a pencil somewhere near the quad. Could you help me find it?"),
+      new NPC(this, 480, 395, "Riley", "purple cardigan", "club flyer", "purple", "The robotics club meets after school. Everyone is welcome!")
     ];
     this.items = this.physics.add.staticGroup();
     this.createItems();
     this.createCollisions();
     this.configureInput();
     this.createUi();
+    this.npcDialogueCooldown = 0;
   }
 
   createTextures() {
@@ -128,7 +153,7 @@ class SchoolScene extends Phaser.Scene {
     itemData.forEach(({ x, y, label }) => {
       const item = this.add.circle(x, y, 10, 0xf8d34a).setStrokeStyle(2, 0x7c5b13).setDepth(5);
       item.itemLabel = label; this.items.add(item);
-      this.add.text(x, y + 17, label, { fontSize: "11px", color: "#fff4bb", stroke: "#1e293b", strokeThickness: 3 }).setOrigin(.5).setDepth(5);
+      item.labelText = this.add.text(x, y + 17, label, { fontSize: "11px", color: "#fff4bb", stroke: "#1e293b", strokeThickness: 3 }).setOrigin(.5).setDepth(5);
     });
   }
 
@@ -148,23 +173,82 @@ class SchoolScene extends Phaser.Scene {
     this.dialogueBox = this.add.rectangle(480, 525, 760, 72, 0x101827, .94).setStrokeStyle(2, 0x91a4d2).setDepth(30).setVisible(false);
     this.dialogueText = this.add.text(480, 525, "", { fontFamily: "Arial", fontSize: "17px", color: "#ffffff", align: "center", wordWrap: { width: 680 } }).setOrigin(.5).setDepth(31);
     this.hud = this.add.text(18, 18, "Items: 0 / 3", { fontSize: "16px", color: "#ffffff", backgroundColor: "#17233dcc", padding: { x: 10, y: 7 } }).setDepth(30);
+    this.targetIndicator = this.add.graphics().setDepth(25);
+    this.targetHint = this.add.text(0, 0, "", { fontFamily: "Arial", fontSize: "13px", color: "#fff4bb", backgroundColor: "#17233dcc", padding: { x: 6, y: 4 } }).setOrigin(.5, 1).setDepth(26).setVisible(false);
     this.statusElement = document.getElementById("status-text");
   }
 
-  nearestTarget() {
+  nearestTarget(maxDistance = Infinity) {
     const targets = [...this.npcs, ...this.items.getChildren()];
-    return targets.sort((a, b) => Phaser.Math.Distance.Between(this.player.x, this.player.y, a.x, a.y) - Phaser.Math.Distance.Between(this.player.x, this.player.y, b.x, b.y))[0];
+    return targets
+      .map(target => ({ target, distance: Phaser.Math.Distance.Between(this.player.x, this.player.y, target.x, target.y) }))
+      .filter(entry => entry.distance <= maxDistance)
+      .sort((a, b) => a.distance - b.distance)[0]?.target;
+  }
+
+  updateTargetIndicator() {
+    const target = this.nearestTarget(105);
+    this.targetIndicator.clear();
+    this.targetHint.setVisible(Boolean(target));
+    if (!target) return;
+    const isNpc = target instanceof NPC;
+    const color = isNpc ? 0xa5b4fc : 0xf8d34a;
+    this.targetIndicator.lineStyle(3, color, 0.95).strokeCircle(target.x, target.y, 25);
+    this.targetIndicator.lineStyle(2, color, 0.45).strokeCircle(target.x, target.y, 31);
+    this.targetHint.setPosition(target.x, target.y - 34).setText(`E · ${isNpc ? "talk / exchange" : "pick up"}`);
   }
 
   interact() {
-    const target = this.nearestTarget(); if (!target || Phaser.Math.Distance.Between(this.player.x, this.player.y, target.x, target.y) > 62) return;
-    if (target instanceof NPC) { this.showDialogue(target.characterName, target.dialogue); this.statusElement.textContent = `Talking with ${target.characterName} · ${target.item}`; }
-    else { this.collectedItems++; const label = target.itemLabel; target.destroy(); this.showDialogue("You found something!", `You collected the ${label}. Keep searching the school.`); this.hud.setText(`Items: ${this.collectedItems} / 3`); this.statusElement.textContent = this.collectedItems === 3 ? "All items collected! Nice work." : `${label} collected · Keep exploring.`; }
+    const target = this.nearestTarget(62); if (!target) return;
+    if (target instanceof NPC) {
+      const offered = this.player.item;
+      const received = target.item;
+      if (offered && received) {
+        this.player.giveItem(offered);
+        this.player.receiveItem(received);
+        target.item = offered;
+        this.showDialogue(target.characterName, `Let’s trade! You gave the ${offered} and received the ${received}.`);
+        this.statusElement.textContent = `Exchanged ${offered} for ${received} with ${target.characterName}.`;
+      } else {
+        this.showDialogue(target.characterName, target.dialogue);
+        this.statusElement.textContent = `Talking with ${target.characterName}.`;
+      }
+    } else {
+      this.collectedItems++;
+      const label = target.itemLabel;
+      this.player.receiveItem(label);
+      target.labelText?.destroy();
+      target.destroy();
+      this.showDialogue("You found something!", `You picked up the ${label}. Bring it to a classmate to trade.`);
+      this.hud.setText(`Items: ${this.collectedItems} / 3\nCarrying: ${this.player.item}`);
+      this.statusElement.textContent = this.collectedItems === 3 ? "All items collected! Trade with a classmate." : `${label} collected · Keep exploring.`;
+    }
   }
 
   showDialogue(speaker, message) { this.dialogueBox.setVisible(true); this.dialogueText.setText(`${speaker}: ${message}`); this.time.delayedCall(4200, () => { this.dialogueBox.setVisible(false); }); }
 
-  update(time) { this.player.update(this.cursors, this.keys); this.npcs.forEach(npc => npc.update(time)); if (Phaser.Input.Keyboard.JustDown(this.interactKey)) this.interact(); }
+  tryNpcDialogue(time) {
+    if (time < this.npcDialogueCooldown) return;
+    for (let i = 0; i < this.npcs.length; i += 1) {
+      for (let j = i + 1; j < this.npcs.length; j += 1) {
+        const first = this.npcs[i]; const second = this.npcs[j];
+        if (Phaser.Math.Distance.Between(first.x, first.y, second.x, second.y) < 72) {
+          first.stop(); second.stop();
+          this.showDialogue(`${first.characterName} ↔ ${second.characterName}`, "NPCs can chat while they patrol, but only Maya can pick up or exchange items.");
+          this.npcDialogueCooldown = time + 5200;
+          return;
+        }
+      }
+    }
+  }
+
+  update(time) {
+    this.player.update(this.cursors, this.keys);
+    this.npcs.forEach(npc => npc.update(time));
+    this.tryNpcDialogue(time);
+    this.updateTargetIndicator();
+    if (Phaser.Input.Keyboard.JustDown(this.interactKey)) this.interact();
+  }
 }
 
 new Phaser.Game({ type: Phaser.AUTO, parent: "game-container", width: WORLD.width, height: WORLD.height, backgroundColor: "#17233d", physics: { default: "arcade", arcade: { debug: false } }, scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }, scene: [SchoolScene] });

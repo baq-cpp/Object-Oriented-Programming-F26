@@ -29,3 +29,30 @@
 
 - Static JavaScript syntax check with Node was run after implementation.
 - Local HTTP server smoke test was run against `index.html` and the main scripts/styles.
+
+## 2026-12-01 — Second iteration
+
+### Process
+
+- Read the updated `DevelopmentDoc.md` and all existing agent logs, with special attention to the evaluator's remaining caveats: no item exchange, no autonomous NPC-to-NPC dialogue, unreliable patrol destinations, and no target indicator.
+- Kept the Phaser top-down school game, no-build browser delivery, runtime-generated textures, and `Character` → `Player` / `NPC` inheritance structure.
+
+### Design decisions
+
+- The player is the only character that can collect world items. Pickups are added to the player's inventory and update the carried `item`; NPCs never inspect or collect world-item bodies.
+- Pressing `E` near an NPC now swaps the player's carried item with the NPC's item and reports both sides of the exchange. The existing school badge gives the player a valid first trade before any pickup.
+- NPCs autonomously detect nearby NPCs, pause, and display a dialogue exchange. The dialogue explicitly preserves the rule that NPCs may talk but cannot exchange items with one another.
+- NPC patrol destinations are selected from a fixed set of points inside the open quad rather than arbitrary coordinates, so their direct movement remains in a known walkable region. Existing player/NPC, NPC/NPC, and character/obstacle colliders were retained.
+- A ring and an `E · talk / exchange` or `E · pick up` label identify the nearest usable target within interaction range. The indicator is cleared when no target is close enough.
+
+### Files changed
+
+- `game.js` — added player inventory/trading, autonomous NPC dialogue, fixed walkable patrol points, target indicator, and pickup-label cleanup.
+- `index.html` — clarified the `E` control text to include exchange.
+- `DeveloperAgent.log` — appended this second-iteration process, decisions, files, and checks.
+
+### Checks run
+
+- Reviewed the final diff and used text-level assertions for inheritance, player/NPC colliders, pickup-only player flow, exchange flow, autonomous NPC dialogue, fixed patrol points, and target-indicator code.
+- Node and installed browser binaries were still unavailable, so a live Phaser smoke test could not be run in this environment.
+- A corrected Python HTTP-server probe was attempted; the sandbox denied local socket binding with `PermissionError: Operation not permitted`. The changed files themselves pass `git diff --check`; an unrelated pre-existing trailing-space warning remains in `Demos/iceBreaker/demoIceBreaker.cpp`.

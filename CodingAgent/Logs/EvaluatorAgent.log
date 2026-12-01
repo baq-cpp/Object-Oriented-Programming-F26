@@ -66,3 +66,26 @@ Re-reviewed `DevelopmentDoc.md`, `DeveloperAgent.log`, `game.js`, `index.html`, 
 ### Verdict
 
 **Substantially compliant; collision issue fixed, with a minor design-requirement caveat.** The previously reported player-to-NPC collision defect is resolved in the current implementation. The project is acceptable against the primary game brief, subject to either clarifying the intended NPC capability scope or extending NPC behavior if the “everything the player can” statement is meant literally. A browser smoke test should be run when a compatible runtime is available.
+
+## 2026-12-01 — Final evaluation, second iteration
+
+### Scope and method
+
+Inspected the updated `DevelopmentDoc.md`, the complete `DeveloperAgent.log`, and the current `CodingAgent` implementation. No implementation files were modified. Ran static requirement assertions, balanced the JavaScript braces/parentheses, and ran `git diff --check` for the changed CodingAgent files. Node and browser runtimes remain unavailable, so this is not a live Phaser execution test.
+
+### Final verification
+
+- **Developer intent matches code:** the second-iteration log accurately describes the added inventory/trading, autonomous NPC dialogue, fixed patrol points, target indicator, and updated control text.
+- **Player-only pickup:** only the player interaction path calls `receiveItem()` for world items; NPCs do not inspect or collect item bodies. This correctly matches the explicit item requirement.
+- **Player/NPC exchange:** pressing `E` near an NPC transfers the player's carried item to the NPC and the NPC's item to the player, with dialogue and status feedback.
+- **NPC-to-NPC dialogue without exchange:** nearby NPCs trigger `tryNpcDialogue()` and display a dialogue message explicitly stating that only Maya can pick up or exchange items. No NPC-to-NPC item transfer is performed.
+- **Collisions:** player-to-blocker, NPC-to-blocker, player-to-each-NPC, and NPC-to-NPC Arcade colliders are configured. World-item overlap is intentionally used for pickup rather than blocking movement.
+- **Walkable patrol:** NPC destinations are selected from explicit points within the central quad, between the blocker rows; movement is autonomous and remains subject to world and character colliders.
+- **Target indicator:** the nearest target within 105 pixels receives a two-ring indicator and an `E · talk / exchange` or `E · pick up` hint; both clear when no target is in range.
+- **Syntax/structure:** static delimiter checks pass, the HTML script/style references are structurally present, and `git diff --check` reports no CodingAgent whitespace errors. No source-level syntax or structural defect was found by inspection.
+
+### Limitations and verdict
+
+The implementation cannot be browser-smoke-tested in this environment because Node and installed browsers are unavailable. The phrase that an NPC can do everything the player can is reasonably constrained by the same document's explicit rule that NPCs cannot pick up items; the implemented NPC movement, dialogue, and collision behavior is therefore consistent with the stated exceptions.
+
+**Final verdict: compliant by static inspection.** The requested second-iteration behaviors are represented and consistent with the DeveloperAgent intent; live runtime verification remains outstanding only because the required runtimes are unavailable.
