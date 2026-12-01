@@ -1,0 +1,27 @@
+# Game Explorer
+
+## Purpose
+Create a game similar to 2D, topdown games like old school Zelda, except set the setting to characters in school. Main objective is to have a controllable player using keyboard arrows or WASD and chat with non-playable characters (NPC). 
+
+## Design
+Use phaser for the development https://phaser.io/oss/examples/v4.1.0/games
+
+Create a generic class which the NPC and playable character inherit from. Every character should have a name, outfit style, and item, and be able to walk around without bumping into other characters or objects. 
+
+NPC can do everything the player can except be controlled by the keyboard. The player should be able to chat with other NPCS and collect items. 
+
+
+
+## 3 agents
+Separate your tasks into roles that are executed by separate agents: 
+- Developer Agent
+- Evaluator Agent
+- Tester Agent
+
+Developer Agent creates the code based on this DevelopmentDoc.md and outputs its process into a log. 
+
+Evaluator Agent vets whether the intention of the Developer via the log matches the code changes. Its evaulations should be outputted to log.
+
+Tester Agent runs and test the code and outputs it to a log.
+## Validation
+The purpose of the log is to have a Human in the loop and vet whether all agents are functioning with respect to this doc. 
