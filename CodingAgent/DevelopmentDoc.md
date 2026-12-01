@@ -8,7 +8,25 @@ Use phaser for the development https://phaser.io/oss/examples/v4.1.0/games
 
 Create a generic class which the NPC and playable character inherit from. Every character should have a name, outfit style, and item, and be able to walk around without bumping into other characters or objects. 
 
-NPC can do everything the player can except be controlled by the keyboard. The player should be able to chat with other NPCS and collect items. 
+## Item requirement
+- Items can be found in the world and be picked up by the player (only). NPCs cannot pick up items
+- Items can be exchanged between NPC and player
+
+### World Requirement
+- Open world with some obstacles (e.g. buildings, tree, benches) 
+- Available items for pick-up
+
+### Character Functionalities
+- All characters should not be able to pass through other characters or objects
+
+### NPC Functionalities
+- NPC can do everything the player can except be controlled by the keyboard. 
+- Interact with other NPCs in dialogue, but not exchange items
+
+### Player Functionalities
+The player should be able to chat with other NPCS and collect items. 
+
+
 
 
 
